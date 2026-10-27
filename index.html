@@ -76,7 +76,8 @@ textarea{resize:vertical;min-height:38px}
 .ag{border-radius:12px;padding:12px;border:1px solid var(--line)}
 .ag.hoy{background:#eef3ff;border-color:#c9d6fb}
 .ag.segui{background:#fffaf0;border-color:#f1d98a}
-.ag .item{background:#fff;margin-top:6px}
+.ag .item{background:#fff;margin-top:6px;grid-template-columns:1fr}.ag .acts{flex-wrap:wrap}
+#pQuick button{font-size:13px;padding:8px 4px}
 .age{font-size:11px;font-weight:700;color:#8a6200;background:var(--penbg);padding:1px 6px;border-radius:6px;margin-left:4px}
 .age.late{color:#9e2323;background:var(--canbg)}
 .b-call{width:auto!important;padding:0 8px!important;font-size:12px!important;font-weight:600!important}
@@ -150,6 +151,20 @@ textarea{resize:vertical;min-height:38px}
     <div class="list" id="list"></div>
   </aside>
 </main>
+
+<div class="modal" id="pmodal" onclick="if(event.target===this)closePos()">
+  <div class="mbox" style="width:min(400px,92vw)">
+    <h3>⏰ Posponer seguimiento</h3>
+    <div class="meta" id="pMeta"></div>
+    <label>¿Cuándo te lo recuerdo?</label>
+    <div class="stsel" id="pQuick"></div>
+    <label>Otra fecha<input id="pFec" type="date"></label>
+    <div class="mfoot"><span class="sp"></span>
+      <button onclick="closePos()">Cancelar</button>
+      <button class="primary" onclick="savePos()">Posponer</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="modal" onclick="if(event.target===this)closeEdit()">
   <div class="mbox">
@@ -260,7 +275,7 @@ function render(){
   const seg=pen.filter(i=>i.fecha<todayISO&&dueDate(i)<=todayISO).sort((a,b)=>dueDate(a).localeCompare(dueDate(b)));
   const agRow=(i,extra)=>`<div class="item pendiente" data-id="${i.id}"><div><b>${esc(i.numero||'s/n')} — ${esc(i.cliente)}</b>${extra||''}
       <div class="meta">${esc(i.equipo)}${i.equipo?' · ':''}${fmt(i.fecha)}${i.notas?' · '+esc(i.notas):''}</div></div>
-      <div class="acts"><button title="Editar" onclick="openEdit('${i.id}')">✏️</button>${extra?`<button class="b-call" title="Lo contacté: volver a recordar en 3 días" onclick="contactado('${i.id}')">📞 Contactado</button>`:''}
+      <div class="acts"><button title="Editar" onclick="openEdit('${i.id}')">✏️</button>${extra?`<button class="b-call" title="Elegir otra fecha para que me lo recuerde" onclick="openPos('${i.id}')">⏰ Posponer</button><button class="b-call" title="Lo contacté: volver a recordar en 3 días" onclick="contactado('${i.id}')">📞 Contactado</button>`:''}
       <button class="b-ok" title="Hecho" onclick="setStatus('${i.id}','hecho')">✓</button>
       <button class="b-can" title="Cancelado" onclick="setStatus('${i.id}','cancelado')">✕</button></div></div>`;
   document.getElementById('agday').textContent='Agenda de hoy · '+new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
@@ -268,7 +283,7 @@ function render(){
     <div class="ag hoy"><h4>📌 Para hoy (${hoy.length})</h4><div class="sub">Lo que cargaste para hoy y sigue pendiente</div>
       ${hoy.length?hoy.map(i=>agRow(i)).join(''):'<div class="empty">Nada agendado para hoy.</div>'}</div>
     <div class="ag segui"><h4>📞 Seguimiento (${seg.length})</h4><div class="sub">Presupuestos pendientes con 3 días hábiles o más — llamalos</div>
-      ${seg.length?seg.map(i=>{const d=daysSince(i.fecha);return agRow(i,`<span class="age ${d>3&&!i.seguir?'late':''}">${i.seguir?'re-contactar':'hace '+d+' días hábiles'}</span>`)}).join(''):'<div class="empty">Sin seguimientos pendientes. 👌</div>'}</div>`;
+      ${seg.length?seg.map(i=>{const d=daysSince(i.fecha);return agRow(i,`<span class="age ${d>3&&!i.seguir?'late':''}">${i.seguir?'recordatorio de hoy':'hace '+d+' días hábiles'}</span>`)}).join(''):'<div class="empty">Sin seguimientos pendientes. 👌</div>'}</div>`;
 
   document.getElementById('vw').className=view==='week'?'on':'';
   document.getElementById('vm').className=view==='month'?'on':'';
@@ -338,6 +353,25 @@ function restore(inp){
   r.readAsText(inp.files[0]);inp.value='';
 }
 
+// ---- posponer ----
+let posId=null;
+function openPos(id){
+  const i=all.find(x=>x.id===id);if(!i)return;posId=id;
+  document.getElementById('pMeta').textContent=(i.numero||'s/n')+' — '+i.cliente;
+  const q=[[2,'+2 días hábiles'],[5,'+1 semana'],[10,'+2 semanas']];
+  document.getElementById('pQuick').innerHTML=q.map(([n,l])=>{const d=addBiz(todayISO,n);return `<button type="button" onclick="document.getElementById('pFec').value='${d}';savePos()">${l}<br><small style="font-weight:400;color:var(--mute)">${fmt(d)}</small></button>`}).join('');
+  document.getElementById('pFec').value=addBiz(todayISO,2);
+  document.getElementById('pmodal').classList.add('open');
+}
+function closePos(){document.getElementById('pmodal').classList.remove('open');posId=null}
+function savePos(){
+  const i=all.find(x=>x.id===posId),d=document.getElementById('pFec').value;
+  if(!i||!d)return;
+  if(d<=todayISO){alert('Elegí una fecha posterior a hoy');return}
+  i.seguir=d;i.notas=(i.notas?i.notas+' · ':'')+'pospuesto al '+fmt(d);
+  touch(i);closePos();render();
+}
+
 // ---- edición ----
 let editId=null,mStatus='pendiente';
 const $=id=>document.getElementById(id);
@@ -360,7 +394,7 @@ function saveEdit(){
   touch(i);closeEdit();render();
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('button,#modal'))return;
+  if(e.target.closest('button,.modal'))return;
   const el=e.target.closest('[data-id]');if(el)openEdit(el.dataset.id);
 });
 document.addEventListener('keydown',e=>{if(!editId)return;if(e.key==='Escape')closeEdit();if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))saveEdit()});
