@@ -244,7 +244,7 @@ const isWE=s=>{const g=new Date(s+'T12:00').getDay();return g===0||g===6};
 const addBiz=(s,n)=>{let d=s;while(n>0){d=addDays(d,1);if(!isWE(d))n--}return d};
 const daysSince=s=>{let n=0,d=s;while(d<todayISO){d=addDays(d,1);if(!isWE(d))n++}return n};
 const dueDate=i=>i.seguir||addBiz(i.fecha,3);
-function contactado(id){const it=all.find(i=>i.id===id);it.seguir=addBiz(todayISO,3);it.notas=(it.notas?it.notas+' · ':'')+'contactado '+fmt(todayISO);touch(it);render()}
+function contactado(id){const it=all.find(i=>i.id===id);let d=addDays(todayISO,7);while(isWE(d))d=addDays(d,1);it.seguir=d;it.notas=(it.notas?it.notas+' · ':'')+'contactado '+fmt(todayISO);touch(it);render()}
 function del(id){if(confirm('¿Eliminar este registro?')){const it=all.find(i=>i.id===id);it.borrado=true;touch(it);render();return true}return false}
 
 document.getElementById('f').onsubmit=e=>{
@@ -275,7 +275,7 @@ function render(){
   const seg=pen.filter(i=>i.fecha<todayISO&&dueDate(i)<=todayISO).sort((a,b)=>dueDate(a).localeCompare(dueDate(b)));
   const agRow=(i,extra)=>`<div class="item pendiente" data-id="${i.id}"><div><b>${esc(i.numero||'s/n')} — ${esc(i.cliente)}</b>${extra||''}
       <div class="meta">${esc(i.equipo)}${i.equipo?' · ':''}${fmt(i.fecha)}${i.notas?' · '+esc(i.notas):''}</div></div>
-      <div class="acts"><button title="Editar" onclick="openEdit('${i.id}')">✏️</button>${extra?`<button class="b-call" title="Elegir otra fecha para que me lo recuerde" onclick="openPos('${i.id}')">⏰ Posponer</button><button class="b-call" title="Lo contacté: volver a recordar en 3 días" onclick="contactado('${i.id}')">📞 Contactado</button>`:''}
+      <div class="acts"><button title="Editar" onclick="openEdit('${i.id}')">✏️</button>${extra?`<button class="b-call" title="Elegir otra fecha para que me lo recuerde" onclick="openPos('${i.id}')">⏰ Posponer</button><button class="b-call" title="Lo contacté: volver a recordar en 7 días" onclick="contactado('${i.id}')">📞 Contactado</button>`:''}
       <button class="b-ok" title="Hecho" onclick="setStatus('${i.id}','hecho')">✓</button>
       <button class="b-can" title="Cancelado" onclick="setStatus('${i.id}','cancelado')">✕</button></div></div>`;
   document.getElementById('agday').textContent='Agenda de hoy · '+new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
